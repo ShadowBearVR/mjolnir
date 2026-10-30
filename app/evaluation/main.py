@@ -139,6 +139,11 @@ def main() -> None:
         help="Sample size per repetition for non-census open configurations (default: 4 -> 12 across 3 reps)",
     )
     sample_parser.add_argument(
+        "--census-tiers",
+        default="full",
+        help="Comma-separated ablation_tier names to include at 100%% open census (weight=1.0)",
+    )
+    sample_parser.add_argument(
         "--num-batches",
         type=int,
         default=10,
@@ -297,10 +302,14 @@ def main() -> None:
     elif args.subcommand == "sample-pool":
         eval_dir = Path(args.eval_dir)
         tm_path = Path(args.threat_model) if args.threat_model else None
+        census_tiers = tuple(
+            t.strip() for t in str(args.census_tiers or "full").split(",") if t.strip()
+        ) or ("full",)
         FindingPooler().sample_blind_pool(
             eval_dir=eval_dir,
             seed=args.seed,
             sample_per_rep=args.sample_per_rep,
+            census_tiers=census_tiers,
             full_closed_sample=args.closed_sample,
             num_batches=args.num_batches,
             include_poc=args.include_poc,

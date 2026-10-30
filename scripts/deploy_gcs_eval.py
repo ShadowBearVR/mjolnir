@@ -1435,6 +1435,10 @@ def main() -> None:
         eval_root / "caliptra-sw" / "pinned" / "blind_review" / "pass1_deck.json",
         REPO_ROOT,
     )
+    pass1_delta_deck_src = ensure_within(
+        eval_root / "caliptra-sw" / "pinned" / "blind_review" / "pass1_delta_deck.json",
+        REPO_ROOT,
+    )
     pass2_deck_src = ensure_within(
         eval_root / "caliptra-sw" / "pinned" / "blind_review" / "pass2_poc_deck.json",
         REPO_ROOT,
@@ -1471,6 +1475,10 @@ def main() -> None:
             targets_to_sign.append(("caliptra-sw-pass2", args.study_key, "blind-review/pass2"))
         else:
             targets_to_sign.append(("caliptra-sw (v2)", args.study_key, "blind-review/v2"))
+            if pass1_delta_deck_src.is_file():
+                targets_to_sign.append(
+                    ("caliptra-sw (v2-delta)", args.study_key, "blind-review/v2-delta")
+                )
             for target_slug, target_deck in one_off_blind_targets:
                 if target_deck.is_file():
                     targets_to_sign.append(
@@ -1528,6 +1536,15 @@ def main() -> None:
                 study_key=args.study_key,
                 priority_batches=priority_batches,
             )
+            if pass1_delta_deck_src.is_file():
+                stage_blind_review_deck(
+                    blind_web_src,
+                    pass1_delta_deck_src,
+                    s_blind_top / "v2-delta",
+                    pass_label="v2-delta",
+                    study_key=args.study_key,
+                    priority_batches=priority_batches,
+                )
             s_blind = s_blind_top / "pass1"
             stage_blind_review_deck(
                 blind_web_src,
