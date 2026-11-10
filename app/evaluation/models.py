@@ -233,6 +233,10 @@ class TierEvaluationSummary(BaseModel):
     std_true_positives: float = 0.0
     mean_false_positives: float = 0.0
     std_false_positives: float = 0.0
+    sampled_findings: int = 0
+    sampled_true_positives: int = 0
+    sampled_false_positives: int = 0
+    sample_precision: float | None = None
     mean_unlabeled_open: float = 0.0
     mean_poc_verified: float = 0.0
     std_poc_verified: float = 0.0

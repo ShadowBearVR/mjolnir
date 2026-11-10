@@ -759,6 +759,8 @@ class ScorecardGenerator:
         tp_counts: list[float] = []
         tp_med_plus_counts: list[float] = []
         fp_counts: list[float] = []
+        sampled_tp_total = 0
+        sampled_fp_total = 0
         unlabeled_counts: list[float] = []
         poc_counts: list[float] = []
         poc_tp_counts: list[float] = []
@@ -856,6 +858,7 @@ class ScorecardGenerator:
                 w = float(bf.sampling_weight)
                 label = bf.resolved_label
                 if label == "TP":
+                    sampled_tp_total += 1
                     w_tp += w
                     eff_sev = (
                         bf.normalized_expert_severity
@@ -868,6 +871,7 @@ class ScorecardGenerator:
                     else:
                         w_unver_tp += w
                 elif label == "FP":
+                    sampled_fp_total += 1
                     w_fp += w
                     if poc_ver:
                         w_poc_fp += w
@@ -1198,6 +1202,14 @@ class ScorecardGenerator:
             mean_false_positives=round(statistics.fmean(fp_counts), 2) if fp_counts else 0.0,
             std_false_positives=round(
                 statistics.stdev(fp_counts) if len(fp_counts) > 1 else 0.0, 2
+            ),
+            sampled_findings=sampled_tp_total + sampled_fp_total,
+            sampled_true_positives=sampled_tp_total,
+            sampled_false_positives=sampled_fp_total,
+            sample_precision=(
+                round(sampled_tp_total / (sampled_tp_total + sampled_fp_total), 4)
+                if (sampled_tp_total + sampled_fp_total) > 0
+                else None
             ),
             mean_unlabeled_open=round(statistics.fmean(unlabeled_counts), 2)
             if unlabeled_counts
@@ -1903,6 +1915,10 @@ class ScorecardGenerator:
                     "mean_true_positives_medium_plus": s.mean_true_positives_medium_plus,
                     "mean_false_positives": s.mean_false_positives,
                     "std_false_positives": s.std_false_positives,
+                    "sampled_findings": s.sampled_findings,
+                    "sampled_true_positives": s.sampled_true_positives,
+                    "sampled_false_positives": s.sampled_false_positives,
+                    "sample_precision": s.sample_precision,
                     "precision_mean": s.precision_mean,
                     "precision_std": s.precision_std,
                     "precision_medium_plus_mean": s.precision_medium_plus_mean,
