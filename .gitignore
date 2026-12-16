@@ -18,6 +18,7 @@ output/
 # Environment
 .env
 .envrc
+/live-urls.md
 
 # Rust / WASM build artifacts
 target/
