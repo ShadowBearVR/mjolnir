@@ -4,6 +4,7 @@
 
 import asyncio
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -311,6 +312,89 @@ class TestCodebaseAuditConcerns(unittest.TestCase):
                     self.assertEqual(len(res.stdout.strip()), 40)
             finally:
                 sb.cleanup()
+
+    def test_timeout_default_12h_and_partial_trial_salvage(self) -> None:
+        """Verifies 12-hour default trial timeout and failed_trials salvage on TimeoutExpired."""
+        from evaluation.runner import EvaluationRunner
+        from evaluation.sandbox.bwrap_runner import DEFAULT_TRIAL_TIMEOUT_SECONDS
+        from unittest.mock import patch
+
+        self.assertEqual(DEFAULT_TRIAL_TIMEOUT_SECONDS, 43200)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src_repo = root / "src_repo"
+            src_repo.mkdir()
+            (src_repo / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+
+            runner = EvaluationRunner(
+                spec={
+                    "project": {
+                        "name": "TestProj",
+                        "repoName": "test-proj",
+                        "repoUrl": "https://github.com/chipsalliance/caliptra-sw.git",
+                        "pinnedRev": "HEAD",
+                        "targetDir": ".",
+                    }
+                },
+                output_root=root / "eval_out",
+                cache_root=root / "eval_cache",
+                mjolnir_bin="/bin/false",
+            )
+            eval_out_dir = root / "eval_out" / "test-proj" / "pinned"
+            eval_out_dir.mkdir(parents=True)
+
+            def fake_mjolnir_timeout(snapshot_dir, trial_out_dir, **_kwargs):
+                run_dir = trial_out_dir / "run_20261027_000000"
+                poc_dir = run_dir / "poc_artifacts" / "vuln-1"
+                poc_dir.mkdir(parents=True)
+                (run_dir / "finding_phase_initial_review.json").write_text(
+                    '[{"id": "vuln-1", "status": "Open"}]', encoding="utf-8"
+                )
+                (poc_dir / "poc_patch.diff").write_text("diff\n", encoding="utf-8")
+                raise subprocess.TimeoutExpired(cmd=["mjolnir-run"], timeout=10)
+
+            with (
+                patch.object(
+                    runner.snapshot_builder,
+                    "materialize_orphan_snapshot",
+                    side_effect=lambda baseline_dir, dest_dir, **_kw: shutil.copytree(
+                        baseline_dir, dest_dir
+                    ),
+                ),
+                patch.object(runner, "_run_mjolnir_tier", side_effect=fake_mjolnir_timeout),
+            ):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    runner._execute_single_trial(
+                        baseline_dir=src_repo,
+                        tier_key="full",
+                        tier_cfg={
+                            "name": "Full",
+                            "runner": "mjolnir",
+                            "mode": "full",
+                            "phases": [],
+                        },
+                        repetition=1,
+                        isolated_runner=None,
+                        eval_out_dir=eval_out_dir,
+                    )
+
+            salvaged = list((eval_out_dir / "failed_trials" / "full").glob("rep_1_*"))
+            self.assertEqual(len(salvaged), 1)
+            self.assertTrue(
+                (
+                    salvaged[0] / "run_20261027_000000" / "finding_phase_initial_review.json"
+                ).is_file()
+            )
+            self.assertTrue(
+                (
+                    salvaged[0]
+                    / "run_20261027_000000"
+                    / "poc_artifacts"
+                    / "vuln-1"
+                    / "poc_patch.diff"
+                ).is_file()
+            )
 
 
 if __name__ == "__main__":
