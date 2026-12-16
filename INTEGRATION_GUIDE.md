@@ -102,7 +102,7 @@ In your repository's `flake.nix`, add Mjolnir as an input and use `mjolnir.lib.d
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
     mjolnir = {
-      url = "github:chipsalliance/mjolnir";
+      url = "github:<org>/mjolnir";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -162,7 +162,7 @@ nix run .#deploy-gcs-runs -- --bucket my-reports-bucket --output-dir ./test-out/
 > Never execute untrusted fork PR code (`nix run path:.#ci` or `actions/checkout` of an unreviewed fork head) directly on a privileged self-hosted cloud runner holding Vertex AI / LLM API keys or GCS write credentials—an untrusted PR could modify `flake.nix`, Cargo `build.rs` / proc-macros, or Bazel rules to achieve arbitrary code execution. Always:
 >
 > 1. **Gate execution behind maintainer review** (e.g., require a maintainer-applied `mjolnir:run-audit` label or a protected GitHub Environment with required reviewers before auditing external fork PRs).
-> 2. **Invoke Mjolnir from a pinned trusted flake reference** (`github:chipsalliance/mjolnir/<pinned-commit-sha>`), never `path:.#ci` from the untrusted PR checkout.
+> 2. **Invoke Mjolnir from a pinned trusted flake reference** (`github:<org>/mjolnir/<pinned-commit-sha>`), never `path:.#ci` from the untrusted PR checkout.
 > 3. **Isolate runner network & credentials**: Mjolnir automatically isolates `run_harness_command` PoC child processes inside rootless `bwrap --unshare-net` on Linux; in addition, block build UIDs from reaching cloud metadata endpoints (`169.254.169.254`) via host firewall rules and scope GCS credentials strictly to write-only artifact upload.
 
 Add a maintainer-gated CI workflow in `.github/workflows/mjolnir_audit.yml`:
@@ -208,7 +208,7 @@ jobs:
 
       - name: Run Mjolnir Security Audit (Pinned Trusted Flake)
         env:
-          MJOLNIR_FLAKE: "github:chipsalliance/mjolnir/<pinned-commit-sha>"
+          MJOLNIR_FLAKE: "github:<org>/mjolnir/<pinned-commit-sha>"
         run: |
           nix run "${MJOLNIR_FLAKE}#mjolnir-app" -- \
             --spec "./tools/mjolnir/ci-spec.json" \
@@ -221,7 +221,7 @@ jobs:
       - name: Post Inline PR Review Comments
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MJOLNIR_FLAKE: "github:chipsalliance/mjolnir/<pinned-commit-sha>"
+          MJOLNIR_FLAKE: "github:<org>/mjolnir/<pinned-commit-sha>"
         run: |
           nix run "${MJOLNIR_FLAKE}#post-pr-comments" -- \
             --output-dir "./test-out/results" \
@@ -229,7 +229,7 @@ jobs:
 
       - name: Emit Markdown Report
         env:
-          MJOLNIR_FLAKE: "github:chipsalliance/mjolnir/<pinned-commit-sha>"
+          MJOLNIR_FLAKE: "github:<org>/mjolnir/<pinned-commit-sha>"
         run: |
           nix run "${MJOLNIR_FLAKE}#emit-report" -- \
             --output "report.md" \
@@ -237,7 +237,7 @@ jobs:
 
       - name: Sync Audit Artifacts to GCS
         env:
-          MJOLNIR_FLAKE: "github:chipsalliance/mjolnir/<pinned-commit-sha>"
+          MJOLNIR_FLAKE: "github:<org>/mjolnir/<pinned-commit-sha>"
         run: |
           nix run "${MJOLNIR_FLAKE}#deploy-gcs-runs" -- \
             --bucket "my-reports-bucket" \
